@@ -1,0 +1,31 @@
+# --- Secrets: never commit ---
+PixelDeck/secrets.h
+secrets.h
+*secrets*.h
+!PixelDeck/secrets_template.h
+!PixelDeck/app_secrets.h
+*.pem
+*.key
+.env
+.env.*
+
+# --- Build artifacts ---
+pc-preview/host_test
+pc-preview/host_test.exe
+pc-preview/*.ppm
+pc-preview/*.o
+build/
+*.elf
+*.bin
+*.hex
+__pycache__/
+*.pyc
+
+# --- Editor / OS ---
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+*.stackdump
