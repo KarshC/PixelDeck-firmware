@@ -10,15 +10,144 @@ for a couple of minutes and it becomes a clock with the pet asleep under it.
 
 ![Player screen](screenshots/pixel-deck-player.png)
 
-## Quick start
+## What you need
 
-1. Set up the Arduino IDE as in the build guide, Phase 1. You need the esp32 board package and three
-   libraries: **GFX Library for Arduino**, **ArduinoJson** 7.x and **JPEGDEC**.
-2. Get your Spotify refresh token with `tools/get_token.py` (guide, Phase 3).
-3. In `PixelDeck/`, copy `secrets_template.h` to `secrets.h` and fill it in.
-4. Open `PixelDeck/PixelDeck.ino`. Set Tools to: ESP32S3 Dev Module, Flash Size 8MB, PSRAM OPI PSRAM,
-   Partition "8M with spiffs (3MB APP/1.5MB SPIFFS)". Then upload over the port labelled **UART**.
-5. Open the Serial Monitor at 115200 baud to watch it boot.
+| | |
+| --- | --- |
+| Board | **Waveshare ESP32-S3-Touch-LCD-4.3** - 800x480 capacitive touch, 8 MB flash, 8 MB PSRAM. The firmware is written against this board's pin map and display timings; it will not run on a different panel unchanged. |
+| Cable | USB-C. The board has two USB ports - the one labelled **UART** is the one you flash over. |
+| Account | **Spotify Premium.** The playback endpoints this uses are Premium-only, so a free account will log in fine and then never show a song. |
+| Anything else | No. Lyrics (LRCLIB), weather (Open-Meteo) and location (ipwho.is) are all free, keyless and account-free. |
+
+## Setup
+
+About twenty minutes, most of it waiting for the Arduino IDE to install things.
+
+### 1. Arduino IDE and libraries
+
+Install the [Arduino IDE](https://www.arduino.cc/en/software) 2.x, then:
+
+1. **File > Preferences > Additional boards manager URLs** - add
+   `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
+2. **Tools > Board > Boards Manager** - search `esp32`, install **esp32 by Espressif Systems** (3.x).
+3. **Tools > Manage Libraries** - install all three:
+   - **GFX Library for Arduino** (by Moon On Our Nation)
+   - **ArduinoJson** 7.x
+   - **JPEGDEC**
+
+### 2. Make yourself a Spotify app
+
+The deck logs in as *your own* Spotify app, so you need to create one. It is free and takes a minute.
+
+1. Open the [Spotify developer dashboard](https://developer.spotify.com/dashboard) and click **Create app**.
+2. Call it anything. Under **Redirect URIs** add exactly this, and click Add:
+
+   ```
+   http://127.0.0.1:8888/callback
+   ```
+
+3. Tick **Web API**, agree and save.
+4. Open the app's **Settings** and copy the **Client ID**, then **View client secret** and copy that too.
+
+A fresh app sits in *development mode*, which is all this needs: it allows up to five listeners and
+requires the owner to have Premium. There is nothing to submit for review.
+
+### 3. Get a refresh token
+
+Open `tools/get_token.py` and paste your client ID and secret into the two lines at the top. Then run
+it on the computer you browse from:
+
+```bash
+python tools/get_token.py
+```
+
+It opens Spotify in your browser; approve the request, and the script prints a long **refresh token**
+to the terminal. That one string is what lets the deck log itself back in forever without you.
+
+### 4. Fill in your secrets
+
+```bash
+cp PixelDeck/secrets_template.h PixelDeck/secrets.h
+```
+
+Then edit `PixelDeck/secrets.h`:
+
+```c
+#define WIFI_SSID      "your-2.4GHz-network"
+#define WIFI_PASS      "your-wifi-password"
+#define CLIENT_ID      "from step 2"
+#define CLIENT_SECRET  "from step 2"
+#define REFRESH_TOKEN  "from step 3"
+```
+
+The ESP32-S3 has no 5 GHz radio, so that has to be a **2.4 GHz** network. If your router serves both
+bands under one name it will usually still work, but a separate 2.4 GHz SSID is the reliable answer.
+
+`secrets.h` is the only file here with anything private in it, and it is listed in `.gitignore`. Keep
+it that way - and if you fork this, don't commit `tools/get_token.py` after pasting your own
+credentials into it.
+
+### 5. Flash it
+
+Open `PixelDeck/PixelDeck.ino` and set **Tools** to:
+
+| Setting | Value |
+| --- | --- |
+| Board | ESP32S3 Dev Module |
+| Flash Size | 8MB (64Mb) |
+| PSRAM | OPI PSRAM |
+| Partition Scheme | 8M with spiffs (3MB APP/1.5MB SPIFFS) |
+| Upload Speed | 921600 |
+
+Plug into the **UART** port, select it under **Tools > Port**, and hit Upload. Then open the **Serial
+Monitor at 115200 baud**: the boot log narrates every step, and it is the first place to look if
+anything below goes wrong.
+
+### 6. First boot
+
+Pick a pet and tap **PLAY WITH (name)**, then start a song on any Spotify device. Long-press the pet
+to swap it, tap it to make it hop, and touch anywhere on the clock to get back to the player.
+
+Nothing else is configured by hand - the deck works out its own location, time zone and weather.
+
+## If something does not work
+
+The deck explains itself on screen rather than just failing, and the Serial Monitor has the detail.
+
+| What you see | What it means |
+| --- | --- |
+| `Connecting to Wi-Fi...` and it stays there | Not a 2.4 GHz network, or `WIFI_SSID` / `WIFI_PASS` is wrong. Both are case-sensitive. |
+| `Refresh token rejected` | The `REFRESH_TOKEN` is stale or got truncated when pasted. Re-run `get_token.py` and copy the whole string. |
+| `CLIENT_ID or CLIENT_SECRET looks wrong` | They don't match the dashboard app, or the client ID got pasted into both lines. |
+| `No active device. Start Spotify on your phone or PC first.` | Working as intended - Spotify only reports a song once something is actually playing somewhere. |
+| `LRCLIB doesn't have this one yet` | That track has no synced lyrics in the public database. Nothing to fix. |
+| It stalls before the clock appears | NTP hasn't answered yet. Checking a certificate needs a real clock, so the deck waits rather than trusting whoever replies. |
+| The toast at boot names the wrong town | A VPN - the lookup sees the exit node. Set `DECK_GEO_AUTO` to 0 in `config.h` and fill in `DECK_LAT` / `DECK_LON`. |
+| The picture tears or slides sideways | See [If the picture tears](#if-the-picture-tears) below. |
+
+## Running the UI on a PC
+
+You do not need the board to work on the UI. `pc-preview/` compiles the drawing, lyrics and
+romanization code against a stub, runs 7620 assertions, and renders every screen to a `.ppm` image:
+
+```bash
+sh pc-preview/build.sh
+```
+
+It needs a C++17 compiler (g++ or clang); on Windows use WSL or MSYS2. The resulting `out_*.ppm`
+files open in GIMP, IrfanView or `ffmpeg`. This is how the screenshots above were made.
+
+## Regenerating the generated headers
+
+`pets.h` and `font5x9.h` are checked in, so you only need these if you change a sprite or a glyph:
+
+```bash
+python tools/make_pets_h.py tools/pets.json PixelDeck/pets.h
+```
+
+```bash
+python tools/make_font.py PixelDeck/font5x9.h
+```
 
 On the device: tap a pet and then PLAY WITH (name) on first boot. Long-press the pet to pick another
 one, and tap it to make it hop. When the clock comes up, touch anywhere to go back to the player.
@@ -376,8 +505,12 @@ and not worth chasing.
 
 ## Notes
 
-- HTTPS connections are encrypted but don't verify server certificates (`setInsecure()`). That's fine for
-  a home gadget, but it's not a pattern to copy into production code.
+- Every connection except the album cover is pinned to a specific root CA and refuses anything else
+  (`DECK_TLS_VERIFY 1`, the default - see [What the deck trusts](#what-the-deck-trusts)). Setting it
+  to 0 falls back to encrypted-but-unverified, which is a fair trade for a gadget on your own network
+  but is not a pattern to copy into production code.
+- The refresh token also lives in NVS and inside the compiled binary as plain text, so anyone who can
+  read the board's flash can read it. ESP32-S3 flash encryption is the answer if that matters to you.
 - Spotify developer apps in development mode allow up to five users and need the owner to have Premium.
 - The UI/lyrics code was tested on a PC. The board-specific code (display timings, touch, Wi-Fi) was
   written from Waveshare's pin map and community examples for this board, but it gets its first real run

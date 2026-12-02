@@ -1,4 +1,4 @@
-# get_token.py - run once on your PC to get the Spotify refresh token (guide: Phase 3).
+# get_token.py - run once on your PC to get the Spotify refresh token (README: Setup, step 3).
 # Fill in CLIENT_ID and CLIENT_SECRET below from your own Spotify app at
 # https://developer.spotify.com/dashboard, and add http://127.0.0.1:8888/callback
 # as a redirect URI there. Do not commit this file once you have filled it in.

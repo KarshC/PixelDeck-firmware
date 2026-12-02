@@ -3,7 +3,7 @@
 #if __has_include("secrets.h")
 #include "secrets.h"
 #else
-#error "secrets.h is missing. Copy secrets_template.h to secrets.h and fill it in (guide: Phase 3)."
+#error "secrets.h is missing. Copy secrets_template.h to secrets.h and fill it in (README: Setup, step 4)."
 #endif
 
 #if !defined(WIFI_SSID) || !defined(WIFI_PASS) || !defined(CLIENT_ID) || !defined(CLIENT_SECRET) || !defined(REFRESH_TOKEN)
