@@ -515,3 +515,9 @@ and not worth chasing.
 - The UI/lyrics code was tested on a PC. The board-specific code (display timings, touch, Wi-Fi) was
   written from Waveshare's pin map and community examples for this board, but it gets its first real run
   on your hardware.
+
+## License
+
+[MIT](LICENSE) - do what you like with it, just keep the copyright notice. The pixel font, the pet
+sprites and the UI code are original work and covered by it; the Arduino libraries, the Spotify and
+LRCLIB APIs and the root certificates in `tls_roots.h` are their owners.
